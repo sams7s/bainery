@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>۰۱ مبدّل باینری</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=JetBrains+Mono:wght@400;500;700&family=Vazirmatn:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0d0a;
+    --bg-raised: #12160f;
+    --amber: #ffb000;
+    --amber-dim: #a56e00;
+    --amber-faint: #4a3400;
+    --paper: #e8dcc0;
+    --red: #ff4433;
+    --line: rgba(255,176,0,0.18);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0; padding:0;
+    background: var(--bg);
+    color: var(--amber);
+    font-family: 'JetBrains Mono', monospace;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  body{
+    background-image:
+      radial-gradient(ellipse at 50% -10%, rgba(255,176,0,0.07), transparent 60%);
+  }
+
+  /* CRT scanline + flicker overlay */
+  .crt-overlay{
+    pointer-events:none;
+    position:fixed; inset:0;
+    z-index: 50;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.18) 3px,
+      rgba(0,0,0,0) 4px
+    );
+    mix-blend-mode: multiply;
+    animation: flicker 6s infinite;
+  }
+  @keyframes flicker{
+    0%,100%{ opacity: 0.9; }
+    92%{ opacity: 0.9; }
+    93%{ opacity: 0.6; }
+    94%{ opacity: 0.9; }
+  }
+
+  .vignette{
+    pointer-events:none;
+    position:fixed; inset:0; z-index:49;
+    box-shadow: inset 0 0 18vw 2vw rgba(0,0,0,0.65);
+  }
+
+  .wrap{
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 20px 100px;
+    position:relative;
+    z-index: 1;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom: 40px;
+  }
+
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    letter-spacing: 0.35em;
+    font-size: 11px;
+    color: var(--amber-dim);
+    margin: 0 0 10px;
+    direction: ltr;
+  }
+
+  h1{
+    font-family:'VT323', monospace;
+    font-size: clamp(42px, 8vw, 64px);
+    margin: 0 0 10px;
+    letter-spacing: 0.03em;
+    text-shadow: 0 0 12px rgba(255,176,0,0.55), 0 0 2px rgba(255,176,0,0.8);
+    line-height: 1;
+  }
+
+  .sub{
+    font-family: 'Vazirmatn', sans-serif;
+    color: var(--amber-dim);
+    font-size: 15px;
+    margin: 0;
+  }
+
+  /* Punch tape signature strip */
+  .tape-strip{
+    height: 34px;
+    margin: 34px auto 0;
+    max-width: 620px;
+    display:flex;
+    align-items:center;
+    gap: 4px;
+    padding: 6px 10px;
+    background: linear-gradient(180deg, #d9cba6, var(--paper));
+    border-radius: 3px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.15);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tape-strip::-webkit-scrollbar{ height: 5px; }
+  .tape-strip::-webkit-scrollbar-thumb{ background: rgba(60,45,10,0.35); border-radius: 3px; }
+  .tape-strip::-webkit-scrollbar-track{ background: transparent; }
+  .tape-cell{
+    flex: 0 0 auto;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(60,45,10,0.35);
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .tape-cell.hole{
+    background: #241a08;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+  }
+
+  main{
+    display:grid;
+    gap: 22px;
+  }
+
+  .panel{
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px 20px;
+    position: relative;
+  }
+
+  .panel-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--amber-dim);
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    margin-bottom: 10px;
+    direction: ltr;
+  }
+
+  .panel-label .count{
+    color: var(--amber-faint);
+    font-size: 11px;
+  }
+
+  textarea{
+    width: 100%;
+    min-height: 140px;
+    resize: vertical;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--amber);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    line-height: 1.6;
+    caret-color: var(--amber);
+    direction: ltr;
+    text-align: left;
+  }
+  textarea#textInput{
+    font-family: 'Vazirmatn', 'JetBrains Mono', monospace;
+    direction: rtl;
+    text-align: right;
+  }
+  textarea::placeholder{ color: var(--amber-faint); }
+  textarea::selection{ background: var(--amber); color: #1a1200; }
+
+  .controls{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap: 14px;
+    margin: -4px 0 -4px;
+  }
+
+  .swap-btn{
+    background: var(--bg-raised);
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .swap-btn:hover{
+    background: var(--amber-faint);
+    box-shadow: 0 0 14px rgba(255,176,0,0.4);
+  }
+  .swap-btn:active{ transform: rotate(180deg); }
+  .swap-btn:focus-visible{ outline: 2px solid var(--amber); outline-offset: 3px; }
+
+  .row{
+    display:flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  button.action{
+    font-family: 'Vazirmatn', sans-serif;
+    font-weight: 500;
+    font-size: 13px;
+    background: transparent;
+    color: var(--amber-dim);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  button.action:hover{
+    color: var(--amber);
+    border-color: var(--amber-dim);
+    background: rgba(255,176,0,0.06);
+  }
+  button.action:focus-visible{ outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  .error-msg{
+    font-family:'Vazirmatn', sans-serif;
+    font-size: 12.5px;
+    color: var(--red);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+
+  footer{
+    text-align:center;
+    margin-top: 50px;
+    font-family:'Vazirmatn', sans-serif;
+    color: var(--amber-faint);
+    font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .crt-overlay{ animation: none; }
+    .swap-btn:active{ transform:none; }
+  }
+
+  @media (max-width: 480px){
+    .wrap{ padding: 32px 14px 70px; }
+    .tape-strip{ height: 28px; }
+    .tape-cell{ width: 6px; height: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="crt-overlay"></div>
+<div class="vignette"></div>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">TEXT ⇄ BINARY TERMINAL</p>
+    <h1>۰۱ مبدّل باینری</h1>
+    <p class="sub">متن رو به صفر و یک تبدیل کن، یا صفر و یک رو دوباره متن کن.</p>
+    <div class="tape-strip" id="tapeStrip" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-label">
+        <span>متن ‹TEXT›</span>
+        <span class="count" id="textCount">0 نویسه</span>
+      </div>
+      <textarea id="textInput" placeholder="اینجا بنویس…" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="action" id="copyText">کپی متن</button>
+        <button class="action" id="clearText">پاک‌کردن</button>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button class="swap-btn" id="swapBtn" title="جابه‌جایی جهت" aria-label="جابه‌جایی جهت تبدیل">⇅</button>
+    </div>
+
+    <section class="panel">
+      <div class="panel-label">
+        <span>BINARY ‹۰۱›</span>
+        <span class="count" id="binCount">0 بیت</span>
+      </div>
+      <textarea id="binInput" placeholder="01010111 01101111..." spellcheck="false"></textarea>
+      <div class="row">
+        <button class="action" id="copyBin">کپی باینری</button>
+        <button class="action" id="clearBin">پاک‌کردن</button>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+    </section>
+  </main>
+
+  <footer>هر کاراکتر UTF-8 با فاصله جدا می‌شه — ۸ بیت به ازای هر بایت.</footer>
+</div>
+
+<script>
+  const textInput = document.getElementById('textInput');
+  const binInput  = document.getElementById('binInput');
+  const textCount = document.getElementById('textCount');
+  const binCount  = document.getElementById('binCount');
+  const errorMsg  = document.getElementById('errorMsg');
+  const tapeStrip = document.getElementById('tapeStrip');
+
+  let lastEdited = 'text'; // which field the user is actively driving
+
+  function textToBinary(str){
+    const bytes = new TextEncoder().encode(str);
+    return Array.from(bytes).map(b => b.toString(2).padStart(8,'0')).join(' ');
+  }
+
+  function binaryToText(bin){
+    const cleaned = bin.trim();
+    if(cleaned === '') return '';
+    const groups = cleaned.split(/\s+/);
+    const bytes = [];
+    for(const g of groups){
+      if(!/^[01]{1,8}$/.test(g)){
+        throw new Error('فقط صفر و یک مجازه — هر بایت حداکثر ۸ رقم.');
+      }
+      bytes.push(parseInt(g, 2));
+    }
+    return new TextDecoder().decode(new Uint8Array(bytes));
+  }
+
+  function updateTape(bin){
+    const bits = bin.replace(/\s+/g, '').split('');
+    const cellCount = Math.max(bits.length, 40); // never fewer than 40 so the strip always looks full
+    tapeStrip.innerHTML = '';
+    for(let i = 0; i < cellCount; i++){
+      const cell = document.createElement('div');
+      cell.className = 'tape-cell';
+      if(bits[i] === '1'){
+        cell.classList.add('hole');
+      }
+      tapeStrip.appendChild(cell);
+    }
+  }
+
+  function syncFromText(){
+    const val = textInput.value;
+    textCount.textContent = `${val.length} نویسه`;
+    const bin = textToBinary(val);
+    binInput.value = bin;
+    binCount.textContent = `${bin.replace(/\s+/g,'').length} بیت`;
+    errorMsg.textContent = '';
+    updateTape(bin);
+  }
+
+  function syncFromBinary(){
+    const val = binInput.value;
+    const cleanLen = val.replace(/\s+/g,'').length;
+    binCount.textContent = `${cleanLen} بیت`;
+    try{
+      const text = binaryToText(val);
+      textInput.value = text;
+      textCount.textContent = `${text.length} نویسه`;
+      errorMsg.textContent = '';
+    }catch(e){
+      errorMsg.textContent = e.message;
+    }
+    updateTape(val);
+  }
+
+  textInput.addEventListener('input', () => { lastEdited = 'text'; syncFromText(); });
+  binInput.addEventListener('input', () => { lastEdited = 'binary'; syncFromBinary(); });
+
+  document.getElementById('swapBtn').addEventListener('click', () => {
+    // Visual-only swap of focus/direction cue; both fields already stay in sync.
+    if(lastEdited === 'text'){
+      binInput.focus();
+      lastEdited = 'binary';
+    } else {
+      textInput.focus();
+      lastEdited = 'text';
+    }
+  });
+
+  function copyToClipboard(str, btn){
+    if(!str){ return; }
+
+    function showCopied(){
+      const original = btn.textContent;
+      btn.textContent = 'کپی شد ✓';
+      setTimeout(() => { btn.textContent = original; }, 1200);
+    }
+
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(str).then(showCopied).catch(() => fallbackCopy(str, showCopied));
+    } else {
+      fallbackCopy(str, showCopied);
+    }
+  }
+
+  function fallbackCopy(str, onSuccess){
+    const temp = document.createElement('textarea');
+    temp.value = str;
+    temp.style.position = 'fixed';
+    temp.style.opacity = '0';
+    document.body.appendChild(temp);
+    temp.focus();
+    temp.select();
+    try{
+      document.execCommand('copy');
+      onSuccess();
+    }catch(e){
+      alert('کپی خودکار ممکن نشد — متن رو دستی انتخاب و کپی کن.');
+    }
+    document.body.removeChild(temp);
+  }
+
+  document.getElementById('copyText').addEventListener('click', (e) => copyToClipboard(textInput.value, e.target));
+  document.getElementById('copyBin').addEventListener('click', (e) => copyToClipboard(binInput.value, e.target));
+
+  document.getElementById('clearText').addEventListener('click', () => {
+    textInput.value = '';
+    syncFromText();
+    textInput.focus();
+  });
+  document.getElementById('clearBin').addEventListener('click', () => {
+    binInput.value = '';
+    syncFromBinary();
+    binInput.focus();
+  });
+
+  // Initial state: a small welcome message pre-loaded
+  textInput.value = 'سلام دنیا';
+  syncFromText();
+</script>
+
+</body>
+                                                                               </html>
